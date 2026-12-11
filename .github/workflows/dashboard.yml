@@ -1,0 +1,35 @@
+name: Construir dashboard
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Generar datos, tablero y captura
+        run: |
+          python scripts/generar_datos.py
+          python scripts/construir_dashboard.py
+          if [ ! -f docs/dashboard.png ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            python scripts/capturar.py
+          fi
+      - name: Guardar resultados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/index.html docs/dashboard.png
+          git diff --cached --quiet || (git commit -m "docs: actualizar tablero y captura" && git push)
